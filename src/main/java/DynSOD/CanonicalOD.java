@@ -106,8 +106,8 @@ public class CanonicalOD implements Comparable<CanonicalOD> {
         }
 
         else {
-//            return pli.swapForSampleNew(left, right, vioNum);
-                return pli.swapForSampleIncludeMaxMin(left, right, vioNum);
+            return pli.swapForSampleNew(left, right, vioNum);
+//            return pli.swapForSampleIncludeMaxMin(left, right, vioNum);
         }
     }
     public Map<Integer,Set<Integer>> validInsertODnoIncrementalValid(int vioNum) {

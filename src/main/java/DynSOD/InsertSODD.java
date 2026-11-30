@@ -45,6 +45,8 @@ public class InsertSODD {
     public Map<AttributePair, Set<AttributeSet>> preOcdResultsCopy;
     public Map<Integer, Set<AttributeSet>> preFdResultsCopy;
     public IntPairSet viorowOdIndexPair;
+    public IntPairSet newviorowOdIndexPair;
+    private Map<AttributePair, Map<AttributeSet, IntPair>> ocd2context2pairs;
     private
     int odcount = 0, fdcount = 0, ocdcount = 0, odcan = 0, odOnSample = 0;
 
@@ -79,13 +81,30 @@ public class InsertSODD {
             schema = schema.addAttribute(i);
         }
         this.columnNum = data.getColumnCount();
+        if (columnNum >= 30) {
+            ocd2context2pairs = new HashMap<>();
+            for (int i = 0; i < columnNum - 1; i++) {
+                for (int j = i + 1; j < columnNum; j++) {
+                    AttributePair attributePair = new AttributePair(new SingleAttributePredicate(i, Operator.LESSEQUAL), j);
+                    ocd2context2pairs.put(attributePair, new HashMap<>());
+                    attributePair = new AttributePair(new SingleAttributePredicate(i, Operator.GREATEREQUAL), j);
+                    ocd2context2pairs.put(attributePair, new HashMap<>());
+                }
+            }
+            newviorowOdIndexPair = new IntPairSet();
+        }
     }
 
 
 
     public int validateInsertDynOcd() {
         int count = 0;
-//        allOcdTree.discoverFromIntPairSet(viorowOdIndexPair, insertData);
+        if (columnNum >= 30) {
+            for (IntPair pair : viorowOdIndexPair.getIntPairSet()) {
+                newviorowOdIndexPair.add(pair.first, pair.second);
+            }
+            allOcdTree.discoverFromIntPairSetDel(viorowOdIndexPair, insertData, ocd2context2pairs);
+        }
         Iterator<OcdTree> iterator = allOcdTree.allOcdTree.values().iterator();
         while (iterator.hasNext()) {
             OcdTree tree = iterator.next();
@@ -95,16 +114,25 @@ public class InsertSODD {
                 if(firstInvert){
                     firstInvert=false;
                     long tmp = timer.getTimeUsed();
-                    int isEmpty = allOcdTree.initialTreeWithResults(tree.ocd,preOcdResultsCopy,preFdResultsCopy);
-                    dynocdbulidtreeTime+= timer.getTimeUsed()-tmp;
-                    if(isEmpty==1){
+                    boolean noResults = false;
+                    if(columnNum>=30){
+                        allOcdTree.addNonOcdDel(tree.ocd,ocd2context2pairs.get(tree.ocd),newviorowOdIndexPair);
+                    }else{
+                        noResults = allOcdTree.initialTreeWithResults(tree.ocd,preOcdResultsCopy,preFdResultsCopy) >= 1;
+                    }
+                    dynocdbulidtreeTime += timer.getTimeUsed()-tmp;
+                    if(noResults){
                         break;
                     }
                 }else
                     allOcdTree.addNonOcd(tree.ocd);
 
+
                 count += validateInsertDynOcdTree(tree, viorowsSet);
                 viorowOdIndexPair.add(viorowsSet);
+                if(columnNum>=30){
+                    newviorowOdIndexPair.add(viorowsSet);
+                }
                 allOcdTree.discoverFromVioSet(viorowsSet);
             }
             allOcdTree.ncover.remove(tree.ocd);
@@ -324,6 +352,9 @@ public class InsertSODD {
                 ViorowsSet viorowsSet = new ViorowsSet();
                 count += validateInsertDynFdTree(tree, viorowsSet);
                 viorowOdIndexPair.add(viorowsSet);
+                if(columnNum>=30){
+                    newviorowOdIndexPair.add(viorowsSet);
+                }
                 allFdTree.discoverFromVioSet(viorowsSet);
             }
         }
@@ -455,6 +486,9 @@ public class InsertSODD {
         long tmp = timer.getTimeUsed();
         validateInsertDynFd();
         fdDynFinishTime = timer.getTimeUsed() - tmp;
+        if (columnNum >= 30) {
+            this.viorowOdIndexPair = this.newviorowOdIndexPair;
+        }
         insertTime = timer.getTimeUsed() - tmp1;
         collectResults();
     }
